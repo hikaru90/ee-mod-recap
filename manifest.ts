@@ -10,7 +10,7 @@ export const recapManifest: OfficialModuleManifest = {
   id: RECAP_MODULE_ID,
   name: 'Recap',
   version: '0.1.0',
-  description: 'A short daily summary of what happened, sent to you each morning: in the bell and as a push.',
+  description: 'Each morning, where things stand: your main projects, what is being worked on, and the latest from chats, calls and files. In the bell and as a push.',
   tools: [...RECAP_TOOL_NAMES],
   system: true,
   permissions: { roles: ['admin', 'member'] },

@@ -7,8 +7,8 @@ import type { RecapFacts, RecapLocale, RecapWriter } from './types'
  * over-long reply is refused, never repaired.
  */
 
-/** A recap is a few sentences; a longer reply is refused. */
-export const MAX_RECAP_CHARS = 1200
+/** A recap is a few short paragraphs; a longer reply is refused. */
+export const MAX_RECAP_CHARS = 1800
 
 const LANGUAGE: Record<RecapLocale, string> = { en: 'English', de: 'German (informal "du")' }
 
@@ -17,9 +17,11 @@ type ChatMessage = { role: 'system' | 'user'; content: string }
 export function recapMessages(input: { name: string; locale: RecapLocale; facts: RecapFacts }): [ChatMessage, ChatMessage] {
   const system = [
     `You write ${input.name}'s short daily recap of their company workspace, in ${LANGUAGE[input.locale]}.`,
-    'Use only the facts in the JSON you are given; leave out sections that are null or empty. Never add, guess or round numbers.',
-    'Say what happened as plain observations (who did what, how many). Never judge or evaluate a person or their work.',
-    'Two to four short sentences, plain text: no greeting, no sign-off, no markdown, no lists, no emojis.',
+    'It answers "where do we stand?". Use only the facts in the JSON you are given; leave out sections that are null or empty. Never add, guess or round numbers.',
+    'Order: first the main projects ("projects.main", in the given order) and their state — next action and who it is with, next milestone or deadline, who has open tasks in it; then what is being worked on now; then the latest updates: what the chats were about ("chats": name the topics, do not quote), what the calls\' recaps say ("calls"), and what the changed files now say ("drive.contents": their content, not their names). File names, unread counts and co-worker runs at most in one short closing sentence.',
+    'A project\'s "state" is its place in the list, not a verdict: active = the owner has the next action, waiting = the next action is with someone else, stalled = no next action is set.',
+    'Say what happened as plain observations (who did what, how many, what was said). Never judge or evaluate a person or their work, and never call progress good or bad.',
+    'Plain text in two to four short paragraphs separated by a blank line: no greeting, no sign-off, no markdown, no bullet lists, no emojis.',
     'Address the reader directly. "today" lists their appointments of the day: mention them last, briefly.',
   ].join('\n')
   return [

@@ -123,23 +123,60 @@ export type RecapDeps = {
   emit: (payload: Record<string, unknown>) => Promise<void>
 }
 
-/** The facts of one recap: observations in the window, picked by code. */
+/**
+ * The facts of one recap: observations picked by code. It answers "where do we stand?" first —
+ * the main projects and their state, what is being worked on — then the latest updates: what chats
+ * were about, what calls' recaps say, what changed files now contain. File names are a detail.
+ */
 export type RecapFacts = {
   window: { from: string; to: string }
+  /** The main projects the member may see and their state (Memory › Projects), by structure. */
+  projects: {
+    main: RecapProject[]
+    /** Projects completed in the window. */
+    completed: string[]
+  } | null
   /** Conversations with unread messages for the member (Messages). */
   messages: { unread: number; conversations: Array<{ title: string; unread: number }> } | null
-  /** Calls that ended in the window (Calls). */
-  calls: { ended: Array<{ title: string; endedAt: string }> } | null
+  /** What was written in the window in the member's busiest conversations (Messages): the topics' raw material. */
+  chats: Array<{ title: string; messages: Array<{ author: string; text: string }> }> | null
+  /** Calls that ended in the window (Calls), each with its shared recap when one was written. */
+  calls: { ended: Array<{ title: string; endedAt: string; recap: string | null }> } | null
   /** Tasks given to the member, and done by others, in the window (Memory › Tasks). */
   tasks: {
     givenToYou: Array<{ title: string; by: string }>
     doneForYou: Array<{ title: string; by: string }>
     openForYou: number
   } | null
-  /** Files added or changed in the window that the member can see (Drive). */
-  drive: { changed: number; names: string[] } | null
+  /**
+   * Files added or changed in the window that the member can see (Drive): the newest few with an
+   * excerpt of what they now say (`excerpt` null with `unreadable` when Drive could not read it as text).
+   */
+  drive: {
+    changed: number
+    names: string[]
+    contents: Array<{ name: string; excerpt: string | null; unreadable?: string }>
+  } | null
   /** AI co-workers' finished runs in the window. */
   coworkers: { work: Array<{ name: string; runs: number }> } | null
   /** The member's appointments today (their local day; Calendar). */
   today: { events: Array<{ title: string; start: string; allDay: boolean }> } | null
+}
+
+/** One main project as the recap sees it: its state by structure, never a judgment. */
+export type RecapProject = {
+  label: string
+  /** memory.company_projects' GTD group: active, waiting (on someone else), stalled (no next action). */
+  state: 'active' | 'waiting' | 'stalled'
+  roadmap: boolean
+  focus: boolean
+  deadline: string | null
+  /** The next open milestone. */
+  nextMilestone: { label: string; date: string | null } | null
+  /** The next action and who it is with. */
+  nextAction: { title: string; with: string } | null
+  /** Who works on it now: people with open tasks in it, and how many. */
+  workingOn: Array<{ name: string; open: number }>
+  /** Tasks closed in it in the last 7 days. */
+  closedThisWeek: number
 }

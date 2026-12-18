@@ -35,6 +35,8 @@ function fixture(over: Partial<RecapDeps> = {}): Fixture {
     // Only Messages is on: the facts are its unread conversations.
     active: async (id) => id === 'messages',
     read: async <T,>(_m: RecapMember, tool: string): Promise<T> => {
+      // The conversation's messages are older than the window: unread counts only.
+      if (tool === 'messages.read') return { messages: [] } as T
       if (tool !== 'messages.list_channels') throw new Error(`unexpected read ${tool}`)
       return { conversations: unread.n > 0 ? [{ id: 'c1', title: '#general', unread: unread.n }] : [] } as T
     },

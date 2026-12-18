@@ -4,6 +4,23 @@ import { createRecapWriter, MAX_RECAP_CHARS, recapMessages } from './writer'
 
 const FACTS: RecapFacts = {
   window: { from: '2026-12-02T07:00:00.000Z', to: '2026-12-03T07:00:00.000Z' },
+  projects: {
+    main: [
+      {
+        label: 'Website relaunch',
+        state: 'waiting',
+        roadmap: false,
+        focus: true,
+        deadline: '2026-12-20',
+        nextMilestone: { label: 'Go live', date: '2026-12-20' },
+        nextAction: { title: 'Review copy', with: 'Ben' },
+        workingOn: [{ name: 'Ben', open: 2 }],
+        closedThisWeek: 3,
+      },
+    ],
+    completed: [],
+  },
+  chats: [{ title: '#general', messages: [{ author: 'Ben', text: 'Copy for the landing page is ready.' }] }],
   messages: { unread: 4, conversations: [{ title: '#general', unread: 4 }] },
   calls: null,
   tasks: { givenToYou: [{ title: 'Send offer', by: 'Ben' }], doneForYou: [], openForYou: 1 },
@@ -30,6 +47,9 @@ describe('recapMessages', () => {
     expect(system.content).toMatch(/German/)
     expect(system.content).toMatch(/only the facts/i)
     expect(system.content).toMatch(/never (judge|evaluate)/i)
+    // It answers where things stand: projects first, then the updates by content, file names last.
+    expect(system.content).toMatch(/where do we stand/)
+    expect(system.content.indexOf('projects.main')).toBeLessThan(system.content.indexOf('drive.contents'))
     expect(user.role).toBe('user')
     expect(JSON.parse(user.content)).toEqual({ name: 'Anna', facts: FACTS })
   })
