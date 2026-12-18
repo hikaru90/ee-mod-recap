@@ -20,7 +20,8 @@ function fixture(memberZone: string | null = null) {
     memberTimeZone: async (id) => (id === ANNA.id ? memberZone : null),
     locale: async () => 'en',
     active: async (id) => id === 'messages',
-    read: async <T,>(): Promise<T> => ({ conversations: [{ id: 'c1', title: '#general', unread: 1 }] }) as T,
+    read: async <T,>(_m: unknown, tool: string): Promise<T> =>
+      (tool === 'messages.read' ? { messages: [] } : { conversations: [{ id: 'c1', title: '#general', unread: 1 }] }) as T,
     write: async () => 'You have 1 unread message in #general.',
     push: async (memberId) => {
       pushes.push(memberId)
