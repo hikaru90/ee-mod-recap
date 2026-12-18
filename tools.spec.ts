@@ -1,7 +1,7 @@
 import type { RecapDeps, RecapMember } from './types'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
-import { bindTestHost } from 'eigen-sdk/official/test-kernel'
+import { bindTestHost, bindTestReaderLocale } from 'eigen-sdk/official/test-kernel'
 import { InMemoryRecapStore } from './memory-store'
 import { createRecapTools } from './tools'
 
@@ -34,7 +34,10 @@ function fixture(memberZone: string | null = null) {
 }
 
 describe('recap tools', () => {
-  beforeAll(bindTestHost)
+  beforeAll(() => {
+    bindTestHost()
+    bindTestReaderLocale('en')
+  })
 
   it('are exactly recap.settings_get, recap.settings_set, recap.run_now and recap.latest, for members and admins', () => {
     const { tools } = fixture()
@@ -138,5 +141,28 @@ describe('recap tools', () => {
   it('belong to a person: an agent principal is refused', async () => {
     const f = fixture()
     await expect(f.run('recap.settings_get', AGENT)).rejects.toThrow(/person/)
+  })
+})
+
+describe('recap tool refusals in the caller\'s language', () => {
+  beforeAll(() => {
+    bindTestHost()
+    bindTestReaderLocale('en', { people: { [ANNA.id]: 'de' }, company: 'de' })
+  })
+
+  it('tells a German member in German that only the owner or an admin sets the company time zone', async () => {
+    const f = fixture()
+    await expect(f.run('recap.settings_set', as(ANNA), { companyTimeZone: 'Europe/Berlin' })).rejects.toMatchObject({
+      code: 'permission_denied',
+      message: 'Nur die Inhaberin, der Inhaber oder ein Admin legt die Firmen-Zeitzone für den Rückblick fest.',
+    })
+  })
+
+  it('answers an agent in the company language', async () => {
+    const f = fixture()
+    await expect(f.run('recap.settings_get', AGENT)).rejects.toMatchObject({
+      code: 'permission_denied',
+      message: 'Der Tagesrückblick gehört einer Person; dieser Aufruf läuft ohne Person.',
+    })
   })
 })

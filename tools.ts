@@ -1,8 +1,9 @@
 import type { RecapDeps, RecapMember } from './types'
 import { z } from 'zod'
-import { toolError, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { toolError, toolLocale, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { memberEnabled, recapTimeZone, runRecapFor } from './run'
 import { assertTimeZone, localClock, localInstant, nextDay } from './time'
+import { recapMessages as m } from './messages'
 import { MAX_ATTEMPTS, RECAP_FROM_MINUTES, RECAP_MODULE_ID, RECAP_UNTIL_MINUTES } from './types'
 
 /**
@@ -56,7 +57,7 @@ const latestOutput = z.object({
 export type RecapLatestView = z.infer<typeof latestOutput>
 
 async function latestOf(d: RecapDeps, ctx: ToolContext): Promise<RecapLatestView> {
-  const id = personOf(ctx)
+  const id = await personOf(ctx)
   const [enabled, zone, newest] = await Promise.all([memberEnabled(d, id), recapTimeZone(d, id), d.store.newestSent(id, new Date(0))])
   let nextAt: string | null = null
   if (enabled && zone) {
@@ -75,22 +76,22 @@ async function latestOf(d: RecapDeps, ctx: ToolContext): Promise<RecapLatestView
   }
 }
 
-function personOf(ctx: ToolContext): string {
-  if (ctx.principal.kind !== 'human') throw toolError('permission_denied', 'The daily recap belongs to a person; this call runs as no person.')
+async function personOf(ctx: ToolContext): Promise<string> {
+  if (ctx.principal.kind !== 'human') throw toolError('permission_denied', m.t('recap_err_no_person', await toolLocale(ctx)))
   return ctx.principal.id
 }
 
 async function memberOf(d: RecapDeps, ctx: ToolContext): Promise<RecapMember> {
-  const id = personOf(ctx)
+  const id = await personOf(ctx)
   const member = (await d.members()).find((x) => x.id === id)
-  if (!member) throw toolError('permission_denied', `No member ${id}: the daily recap is for members of the company.`)
+  if (!member) throw toolError('permission_denied', m.t('recap_err_not_member', await toolLocale(ctx), { id }))
   return member
 }
 
 const isAdmin = (ctx: ToolContext) => ctx.principal.roles.includes('admin')
 
 async function settingsOf(d: RecapDeps, ctx: ToolContext): Promise<RecapSettingsView> {
-  const id = personOf(ctx)
+  const id = await personOf(ctx)
   const [enabled, zone, companyTimeZone] = await Promise.all([memberEnabled(d, id), recapTimeZone(d, id), d.store.companyTimeZone()])
   const today = zone ? await d.store.ofDay(id, localClock(d.now(), zone.timeZone).day) : null
   const last = today ?? (zone ? await d.store.lastFinishedBefore(id, localClock(d.now(), zone.timeZone).day) : null)
@@ -136,15 +137,17 @@ export function createRecapTools(deps: () => Promise<RecapDeps>): ToolDescriptor
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
         const d = await deps()
-        const id = personOf(ctx)
+        const id = await personOf(ctx)
         const i = setInput.parse(input)
         if (i.companyTimeZone !== undefined) {
-          if (!isAdmin(ctx)) throw toolError('permission_denied', 'Only the owner or an admin sets the company time zone for the recap.')
+          if (!isAdmin(ctx)) throw toolError('permission_denied', m.t('recap_err_admin_zone', await toolLocale(ctx)))
+          const raw = i.companyTimeZone.trim()
           let zone: string
           try {
-            zone = assertTimeZone(i.companyTimeZone.trim())
-          } catch (err) {
-            throw toolError('invalid_input', err instanceof Error ? err.message : String(err))
+            zone = assertTimeZone(raw)
+          } catch {
+            const locale = await toolLocale(ctx)
+            throw toolError('invalid_input', raw === '' ? m.t('recap_err_zone_empty', locale) : m.t('recap_err_zone_unknown', locale, { zone: JSON.stringify(raw) }))
           }
           await d.store.setCompanyTimeZone(zone, id, d.now())
         }
